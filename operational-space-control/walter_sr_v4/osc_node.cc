@@ -1678,15 +1678,12 @@ void OSCNode::publish_torque_command(bool safety_override_active_local,
                 int knee_dof = 6 + i; 
                 double knee_vel = mj_data_->qvel[knee_dof];
                 
-                // 1. Stiction Breakaway: Add +1.2 Nm when climbing normally
-                const double KNEE_STICTION_FF = 1.20; // Nm (~65% of 1.9 Nm measured belt drag)
-                
-                if (knee_vel < (shin_vel_target + 0.3)) {
-                    final_torque += KNEE_STICTION_FF * std::tanh(shin_vel_target / 0.04);
-                }
+                // 1. Smooth Stiction Feedforward (~65% of 1.9 Nm belt drag, no hard cutoff)
+                constexpr double KNEE_STICTION_FF = 1.20; // [Nm]
+                constexpr double V_EPS = 0.15;            // [rad/s] widen to 0.20 if startup still kicks
+                final_torque += KNEE_STICTION_FF * std::tanh(shin_vel_target / V_EPS);
 
-                // 2. Runaway Braking Guard: If knee overspeeds (> shin_vel_target + 1.5 rad/s), 
-                // kill positive motor torque so it cannot accelerate a slipping shin!
+                // 2. Runaway Braking Guard: kill positive torque on severe slip (> target + 1.5 rad/s)
                 if (knee_vel > (shin_vel_target + 1.5)) {
                     final_torque = std::min(final_torque, 0.0);
                 }
