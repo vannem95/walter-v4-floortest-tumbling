@@ -414,7 +414,7 @@ void OSCNode::timer_callback() {
     static double gait_start_time = 0.0;
     static Eigen::Vector<double, model::contact_site_ids_size> contact_start_times = Eigen::Vector<double, model::contact_site_ids_size>::Constant(-100.0);
     static Eigen::Vector<double, model::contact_site_ids_size> prev_contact_mask = Eigen::Vector<double, model::contact_site_ids_size>::Zero();
-    const double soft_switch_max_force = 770.0; 
+    const double soft_switch_max_force = 125.0; // 770
     const double soft_switch_ramp_time = 0.15;    
     
 
@@ -700,7 +700,8 @@ void OSCNode::timer_callback() {
             double limit = 0.0;
             if (is_contact) {
                 double duration = current_time - contact_start_times[i];
-                double ratio = std::clamp(0.25 + 0.75*(duration / soft_switch_ramp_time), 0.0, 1.0);
+                // double ratio = std::clamp(0.25 + 0.75*(duration / soft_switch_ramp_time), 0.0, 1.0);
+                double ratio = std::clamp(duration / soft_switch_ramp_time, 0.0, 1.0); // removed .25 to .75
                 limit = ratio * soft_switch_max_force;
             }
             current_force_limits[i] = limit;
@@ -1674,20 +1675,20 @@ void OSCNode::publish_torque_command(bool safety_override_active_local,
             // KNEE STICTION BREAKAWAY & RUNAWAY BRAKING GUARD
             // Knee motor indices in nu_size (0..7): 1 (TL), 3 (TR), 5 (HL), 7 (HR)
             // =====================================================================
-            if (i == 1 || i == 3 || i == 5 || i == 7) {
-                int knee_dof = 6 + i; 
-                double knee_vel = mj_data_->qvel[knee_dof];
+            // if (i == 1 || i == 3 || i == 5 || i == 7) {
+            //     int knee_dof = 6 + i; 
+            //     double knee_vel = mj_data_->qvel[knee_dof];
                 
-                // 1. Smooth Stiction Feedforward (~65% of 1.9 Nm belt drag, no hard cutoff)
-                constexpr double KNEE_STICTION_FF = 1.20; // [Nm]
-                constexpr double V_EPS = 0.15;            // [rad/s] widen to 0.20 if startup still kicks
-                final_torque += KNEE_STICTION_FF * std::tanh(shin_vel_target / V_EPS);
+            //     // 1. Smooth Stiction Feedforward (~65% of 1.9 Nm belt drag, no hard cutoff)
+            //     constexpr double KNEE_STICTION_FF = 1.20; // 1.2[Nm]
+            //     constexpr double V_EPS = 0.15;            // [rad/s] widen to 0.20 if startup still kicks
+            //     final_torque += KNEE_STICTION_FF * std::tanh(shin_vel_target / V_EPS);
 
-                // 2. Runaway Braking Guard: kill positive torque on severe slip (> target + 1.5 rad/s)
-                if (knee_vel > (shin_vel_target + 1.5)) {
-                    final_torque = std::min(final_torque, 0.0);
-                }
-            }
+            //     // 2. Runaway Braking Guard: kill positive torque on severe slip (> target + 1.5 rad/s)
+            //     if (knee_vel > (shin_vel_target + 1.5)) {
+            //         final_torque = std::min(final_torque, 0.0);
+            //     }
+            // }
             // =====================================================================
 
 
