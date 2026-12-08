@@ -652,7 +652,7 @@ void OSCNode::timer_callback() {
         }
 
         // Constant 0.05 * M_PI (~9 deg) lead angle before flat touchdown (NEVER scales with counter!)
-        const double lead_angle = 0.05 * M_PI;
+        const double lead_angle = 0.0 * M_PI; // .05
         double back_threshold   = (back_counter  * M_PI) - lead_angle;
         double front_threshold  = (front_counter * M_PI) - lead_angle;
 
