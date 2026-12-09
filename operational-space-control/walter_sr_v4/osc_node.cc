@@ -805,12 +805,12 @@ void OSCNode::timer_callback() {
 
 
         // Torso shins: keep the smooth, overdamped gains that stopped the chatter
-        double torso_shin_kp = 125.0; // originally 80/35 both -- 100/40 worked better
-        double torso_shin_kv = 45.0;
+        double torso_shin_kp = 100.0; // originally 80/35 both -- 100/40 worked better
+        double torso_shin_kv = 40.0;
 
         // Head shins: stiffer Kp and Kv to punch through the uphill apex load
-        double head_shin_kp  = 80.0; 
-        double head_shin_kv  = 35.0;
+        double head_shin_kp  = 100.0; 
+        double head_shin_kv  = 40.0;
 
         // Shin DDQ Commands
         double tl_ddq_cmd = torso_shin_kp * (shin_pos_tl_target - shin_pos_tl) + torso_shin_kv * (shin_vel_target - shin_vel_tl);
