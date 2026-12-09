@@ -101,7 +101,8 @@ namespace {
         double cos_global_shin = std::cos(global_shin);
         
         // Derivative of absolute value |x| is sign(x) * dx
-        double sign_sin = (sin_global_shin >= 0.0) ? 1.0 : -1.0;
+        // double sign_sin = (sin_global_shin >= 0.0) ? 1.0 : -1.0;
+        double sign_sin = std::tanh(sin_global_shin / 0.08);
 
         // Analytical velocity calculation
         double v_height = -L_thigh * std::sin(theta_hip) * d_theta_hip 
