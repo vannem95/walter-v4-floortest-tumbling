@@ -883,7 +883,7 @@ void OSCNode::timer_callback() {
 
         // Clamp downward hip Z acceleration to -3.0 m/s^2 (~0.3g) so the QP NEVER unloads Fz to zero!
         const double MIN_HIP_Z_ACC = -2.5; 
-        const double MAX_HIP_Z_ACC =  10.0;
+        const double MAX_HIP_Z_ACC =  3.0;
 
         tl_hip_z_ddq_cmd = std::clamp(tl_hip_z_ddq_cmd, MIN_HIP_Z_ACC, MAX_HIP_Z_ACC);
         tr_hip_z_ddq_cmd = std::clamp(tr_hip_z_ddq_cmd, MIN_HIP_Z_ACC, MAX_HIP_Z_ACC);
