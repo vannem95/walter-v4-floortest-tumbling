@@ -412,11 +412,27 @@ void OSCNode::timer_callback() {
     static double shin_pos_hr_initial = 0.0;    
 
     // initial contact switch info
+    // static double gait_start_time = 0.0;
+    // static Eigen::Vector<double, model::contact_site_ids_size> contact_start_times = Eigen::Vector<double, model::contact_site_ids_size>::Constant(-100.0);
+    // static Eigen::Vector<double, model::contact_site_ids_size> prev_contact_mask = Eigen::Vector<double, model::contact_site_ids_size>::Zero();
+    // const double soft_switch_max_force = 125.0; // 770
+    // const double soft_switch_ramp_time = 0.15;
+
+    
+    // initial contact switch info (double-support overlap ramp)
     static double gait_start_time = 0.0;
-    static Eigen::Vector<double, model::contact_site_ids_size> contact_start_times = Eigen::Vector<double, model::contact_site_ids_size>::Constant(-100.0);
-    static Eigen::Vector<double, model::contact_site_ids_size> prev_contact_mask = Eigen::Vector<double, model::contact_site_ids_size>::Zero();
-    const double soft_switch_max_force = 125.0; // 770
-    const double soft_switch_ramp_time = 0.15;    
+    static Eigen::Vector<double, model::contact_site_ids_size> contact_start_times =
+        Eigen::Vector<double, model::contact_site_ids_size>::Constant(-100.0);
+    static Eigen::Vector<double, model::contact_site_ids_size> contact_end_times =
+        Eigen::Vector<double, model::contact_site_ids_size>::Constant(-100.0);
+    static Eigen::Vector<double, model::contact_site_ids_size> prev_contact_mask =
+        Eigen::Vector<double, model::contact_site_ids_size>::Zero();
+    static bool force_ramp_initialized = false;
+
+    const double switch_overlap_force  = 120.0; // [N] Combined ceiling during 0.15 s handoff
+    const double stance_max_force      = 250.0; // [N] Released steady-state stance limit
+    const double soft_switch_ramp_time = 0.15;  // [s] Double-support overlap duration
+    
     
 
     Eigen::Quaterniond q_body(local_state.body_rotation(0), local_state.body_rotation(1), 
@@ -484,7 +500,7 @@ void OSCNode::timer_callback() {
         Eigen::Vector<double, model::contact_site_ids_size> initial_force_limits;
         for (int i=0; i < model::contact_site_ids_size; ++i) {
             // If starting on the ground, give it the full 770N limit instantly
-            initial_force_limits(i) = local_state.contact_mask(i) > 0.5 ? soft_switch_max_force : 0.0;
+            initial_force_limits(i) = local_state.contact_mask(i) > 0.5 ? stance_max_force : 0.0;
         }
         prev_contact_mask = local_state.contact_mask;
 
@@ -634,7 +650,7 @@ void OSCNode::timer_callback() {
         // }      
         
         // ===========================================================================================================
-        // Gloabl shin angle based switching - V2
+        // Global shin angle based switching - V2
         // ===========================================================================================================
         // Static counters for kinematic contact switching (initialized once on first run)
         static int back_counter  = 1;
@@ -691,20 +707,59 @@ void OSCNode::timer_callback() {
 
 
         // Calculate contact force limit
-        Eigen::Vector<double, model::contact_site_ids_size> current_force_limits;
-        for(int i=0; i < model::contact_site_ids_size; ++i) {
-            bool is_contact = (local_state.contact_mask(i) > 0.5);
-            bool was_contact = (prev_contact_mask[i] > 0.5);
+        // Eigen::Vector<double, model::contact_site_ids_size> current_force_limits;
+        // for(int i=0; i < model::contact_site_ids_size; ++i) {
+        //     bool is_contact = (local_state.contact_mask(i) > 0.5);
+        //     bool was_contact = (prev_contact_mask[i] > 0.5);
 
-            if (is_contact && !was_contact) contact_start_times[i] = current_time;
+        //     if (is_contact && !was_contact) contact_start_times[i] = current_time;
+
+        //     double limit = 0.0;
+        //     if (is_contact) {
+        //         double duration = current_time - contact_start_times[i];
+        //         // double ratio = std::clamp(0.25 + 0.75*(duration / soft_switch_ramp_time), 0.0, 1.0);
+        //         double ratio = std::clamp(duration / soft_switch_ramp_time, 0.0, 1.0); // removed .25 to .75
+        //         limit = ratio * soft_switch_max_force;
+        //     }
+
+
+        // Guard against a false switch ramp on tick 1 if estimator mask != initial mask
+        if (!force_ramp_initialized) {
+            prev_contact_mask = local_state.contact_mask;
+            force_ramp_initialized = true;
+        }
+
+        // Calculate double-support overlap contact force limits
+        Eigen::Vector<double, model::contact_site_ids_size> current_force_limits;
+        for (int i = 0; i < model::contact_site_ids_size; ++i) {
+            bool is_contact  = (local_state.contact_mask(i) > 0.5);
+            bool was_contact = (prev_contact_mask(i) > 0.5);
+
+            if (is_contact && !was_contact) {
+                contact_start_times(i) = current_time;
+            } else if (!is_contact && was_contact) {
+                contact_end_times(i) = current_time;
+            }
 
             double limit = 0.0;
             if (is_contact) {
-                double duration = current_time - contact_start_times[i];
-                // double ratio = std::clamp(0.25 + 0.75*(duration / soft_switch_ramp_time), 0.0, 1.0);
-                double ratio = std::clamp(duration / soft_switch_ramp_time, 0.0, 1.0); // removed .25 to .75
-                limit = ratio * soft_switch_max_force;
+                double dt_on = current_time - contact_start_times(i);
+                if (dt_on < soft_switch_ramp_time) {
+                    double alpha = std::clamp(dt_on / soft_switch_ramp_time, 0.0, 1.0);
+                    limit = alpha * switch_overlap_force;
+                } else {
+                    limit = stance_max_force;
+                }
+            } else {
+                double dt_off = current_time - contact_end_times(i);
+                if (dt_off < soft_switch_ramp_time) {
+                    double alpha = std::clamp(dt_off / soft_switch_ramp_time, 0.0, 1.0);
+                    limit = (1.0 - alpha) * switch_overlap_force;
+                } else {
+                    limit = 0.0;
+                }
             }
+        
             current_force_limits[i] = limit;
         }
         prev_contact_mask = local_state.contact_mask;
