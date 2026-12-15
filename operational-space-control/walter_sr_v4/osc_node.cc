@@ -431,8 +431,11 @@ void OSCNode::timer_callback() {
 
     const double switch_overlap_force  = 120.0; // [N] Combined ceiling during 0.15 s handoff
     const double stance_max_force      = 250.0; // [N] Released steady-state stance limit
-    const double soft_switch_ramp_time = 0.15;  // [s] Double-support overlap duration
-    
+    // const double soft_switch_ramp_time = 0.15;  // [s] Double-support overlap duration
+
+    const double TARGET_VELOCITY = 0.5*2.0; // rad/s (Terminal speed)
+    const double soft_switch_ramp_time = 0.075 / std::max(TARGET_VELOCITY, 0.5); // 0.15s @ 0.5 rad/s, 0.075s @ 1.0 rad/s
+
     
 
     Eigen::Quaterniond q_body(local_state.body_rotation(0), local_state.body_rotation(1), 
@@ -573,7 +576,6 @@ void OSCNode::timer_callback() {
         // ===============================================================
         double elapsed_t = current_time - gait_start_time;
         
-        const double TARGET_VELOCITY = 0.5*2.0; // rad/s (Terminal speed)
         const double RAMP_DURATION = 1.5;   // seconds
 
         double shin_rot_vel = 0.0;
@@ -807,7 +809,7 @@ void OSCNode::timer_callback() {
         // HIP HEIGHT TARGET
         // ===============================================================
         const double BASE_HEIGHT = hip_z_tl_initial; // Anchor around the starting height
-        double target_hip_z = BASE_HEIGHT;
+        double target_hip_z = BASE_HEIGHT - 0.01;
         double target_hip_z_vel = 0.0;
         // ===============================================================        
 
@@ -882,7 +884,7 @@ void OSCNode::timer_callback() {
 
 
         // Clamp downward hip Z acceleration to -3.0 m/s^2 (~0.3g) so the QP NEVER unloads Fz to zero!
-        const double MIN_HIP_Z_ACC = -2.5; 
+        const double MIN_HIP_Z_ACC = -4.5; 
         const double MAX_HIP_Z_ACC =  6.0;
 
         tl_hip_z_ddq_cmd = std::clamp(tl_hip_z_ddq_cmd, MIN_HIP_Z_ACC, MAX_HIP_Z_ACC);
