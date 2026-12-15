@@ -809,7 +809,7 @@ void OSCNode::timer_callback() {
         // HIP HEIGHT TARGET
         // ===============================================================
         const double BASE_HEIGHT = hip_z_tl_initial; // Anchor around the starting height
-        double target_hip_z = BASE_HEIGHT - 0.01;
+        double target_hip_z = BASE_HEIGHT;
         double target_hip_z_vel = 0.0;
         // ===============================================================        
 
